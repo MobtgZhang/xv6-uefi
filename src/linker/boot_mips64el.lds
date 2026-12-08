@@ -1,44 +1,21 @@
-OUTPUT_FORMAT("elf64-tradlittlemips")
-
+ENTRY(efi_entry)
 SECTIONS {
-    . = 0;
-    ImageBase = .;
-
-    .text : ALIGN(0x1000) {
-        _text = .;
-        *(.text.head)
-        *(.text)
-        *(.text.*)
+    .boot 0 : {
+        KEEP(*(.text.efi_entry))
+        *(.text .text.*)
+        *(.srodata .srodata.* .rodata .rodata.*)
+        *(.sdata .sdata.* .data .data.*)
+        . = ALIGN(16);
+        HIDDEN(boot_got = .);
+        HIDDEN(_gp = . + 0x7ff0);
+        *(.got .got.plt)
+        HIDDEN(boot_got_end = .);
+        *(.sbss .sbss.* .bss .bss.* COMMON)
+        BYTE(0);
     }
-
-    .rodata : ALIGN(0x1000) {
-        *(.rodata*)
-    }
-
-    .data : ALIGN(0x1000) {
-        _data = .;
-        *(.data)
-        *(.data.*)
-        *(.got)
-    }
-
-    .bss : ALIGN(0x1000) {
-        _bss = .;
-        *(.bss)
-        *(.bss.*)
-        *(COMMON)
-        _bss_end = .;
-    }
-
-    .rel.dyn : { *(.rel.dyn) }
-
-    /DISCARD/ : {
-        *(.note.GNU-stack)
-        *(.interp)
-        *(.note)
-        *(.comment)
-        *(.eh_frame*)
-        *(.MIPS.abiflags)
-        *(.reginfo)
-    }
+    . = ALIGN(4096);
+    .dynsym : { *(.dynsym) }
+    .dynstr : { *(.dynstr) }
+    .dynamic : { *(.dynamic) }
+    /DISCARD/ : { *(.note*) *(.eh_frame*) *(.comment) *(.MIPS.abiflags) *(.MIPS.options) }
 }

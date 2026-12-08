@@ -25,6 +25,8 @@ typedef struct BootInfo {
     uint32_t memory_map_count;
 
     uint64_t runtime_services;
+    uint64_t page_arena_base;
+    uint64_t page_arena_size;
 } BootInfo;
 
 #define PIXEL_FORMAT_RGBX 0

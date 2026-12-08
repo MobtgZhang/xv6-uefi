@@ -1,71 +1,21 @@
-OUTPUT_FORMAT("elf64-x86-64")
-
+ENTRY(efi_entry)
 SECTIONS {
-    . = 0;
-    ImageBase = .;
-
-    .hash : { *(.hash) }
-    .eh_frame : { *(.eh_frame) }
-
-    .text : ALIGN(0x20) {
-        _text = .;
-        *(.text.head)
-        *(.text)
-        *(.text.*)
-        *(.gnu.linkonce.t.*)
+    .boot 0 : {
+        KEEP(*(.text.efi_entry))
+        *(.text .text.*)
+        *(.srodata .srodata.* .rodata .rodata.*)
+        *(.sdata .sdata.* .data .data.*)
+        . = ALIGN(16);
+        HIDDEN(boot_got = .);
+        HIDDEN(_gp = . + 0x7ff0);
+        *(.got .got.plt)
+        HIDDEN(boot_got_end = .);
+        *(.sbss .sbss.* .bss .bss.* COMMON)
+        BYTE(0);
     }
-
-    .reloc : { *(.reloc) }
-
-    .rodata : {
-        *(.rodata*)
-        *(.gnu.linkonce.r.*)
-    }
-
-    .data : ALIGN(0x20) {
-        _data = .;
-        *(.sdata)
-        *(.data)
-        *(.data.*)
-        *(.got.plt)
-        *(.got)
-        *(.gnu.linkonce.d.*)
-    }
-
+    . = ALIGN(4096);
+    .dynsym : { *(.dynsym) }
+    .dynstr : { *(.dynstr) }
     .dynamic : { *(.dynamic) }
-    .dynsym  : { *(.dynsym) }
-    .dynstr  : { *(.dynstr) }
-
-    .bss : {
-        _bss = .;
-        *(.sbss)
-        *(.scommon)
-        *(.dynbss)
-        *(.bss)
-        *(.bss.*)
-        *(COMMON)
-        _bss_end = .;
-    }
-
-    .rel : {
-        *(.rel.data)
-        *(.rel.data.*)
-        *(.rel.got)
-        *(.rel.stab)
-    }
-    .rel.dyn  : { *(.rel.dyn) }
-    .rela : {
-        *(.rela.data)
-        *(.rela.data.*)
-        *(.rela.got)
-        *(.rela.stab)
-    }
-    .rela.dyn : { *(.rela.dyn) }
-
-    /DISCARD/ : {
-        *(.note.GNU-stack)
-        *(.interp)
-        *(.note)
-        *(.comment)
-    }
+    /DISCARD/ : { *(.note*) *(.eh_frame*) *(.comment) *(.MIPS.abiflags) *(.MIPS.options) }
 }
