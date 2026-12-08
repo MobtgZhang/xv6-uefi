@@ -1,0 +1,12 @@
+#ifndef XV6_SW64_PLATFORM_H
+#define XV6_SW64_PLATFORM_H
+
+#define KERNEL_BASE        0xfff0000002000000UL
+#define KERNEL_DIRECT_BASE 0xfff0000000000000UL
+#define MAXVA              (1UL << 31)
+#define PGSHIFT            13
+#define PT_LEVELS          4
+#define SW64_PCI_IO        (KERNEL_DIRECT_BASE + 0x880100000000UL)
+#define SW64_PCI_CONFIG    (KERNEL_DIRECT_BASE + 0x880600000000UL)
+
+#endif
