@@ -1,37 +1,53 @@
-/*
- * LoongArch C trap handler.
- * a0 = ESTAT, a1 = ERA, a2 = BADV.
- */
-#include "types.h"
 #include "defs.h"
-#include "arch.h"
-#include "traps.h"
+#include "spinlock.h"
+#include "proc.h"
 
-#define ESTAT_IS_Timer  (1 << 11)
-#define ESTAT_IS_HW     (1 << 9)
+extern char trap_entry[];
+void loong_restore(struct trapframe *, uint64) __attribute__((noreturn));
 
-void trap_handler(uint64 estat, uint64 era, uint64 badv)
+_Static_assert(sizeof(struct trapframe) == 272, "LoongArch exception frame size");
+
+void trapinit(void)
 {
-    if (estat & ESTAT_IS_Timer) {
-        timer_tick();
-        __builtin_loongarch_csrwr_d(1, LOONGARCH_CSR_TICLR);
-        return;
-    }
-    if (estat & ESTAT_IS_HW) {
-        uint32 irq = (uint32)(estat >> 16) & 0xFF;
-        switch (irq) {
-        case IRQ_KBD:
-            kbd_intr();
-            break;
-        default:
-            break;
-        }
-        extioi_complete(irq);
-        return;
-    }
+    initlock(&tickslock, "time");
+}
 
-    console_printf("\n!!! EXCEPTION: ESTAT=0x%lx ERA=0x%lx BADV=0x%lx\n",
-        estat, era, badv);
-    console_puts("    System halted.\n");
-    while (1) idle();
+void trapinithart(void)
+{
+    __builtin_loongarch_csrwr_d((uint64)trap_entry, LOONGARCH_CSR_EENTRY);
+    __builtin_loongarch_csrwr_d(1U << 11, LOONGARCH_CSR_ECFG);
+}
+
+void arch_user_return(void)
+{
+    intr_off();
+    struct proc *process = myproc();
+    process->trapframe->status = 7;
+    arch_switch_vm(process->pagetable);
+    loong_restore(process->trapframe, process->kstack + PGSIZE);
+}
+
+void trap_handler(struct trapframe *frame)
+{
+    uint64 status = __builtin_loongarch_csrrd_d(LOONGARCH_CSR_ESTAT);
+    uint64 address = __builtin_loongarch_csrrd_d(LOONGARCH_CSR_BADV);
+    int exception = (status >> 16) & 63;
+    int timer = exception == 0 && (status & (1U << 11));
+
+    if (timer)
+        timer_tick();
+
+    if (frame->status & 3) {
+        if (exception == 11)
+            frame->epc += 4;
+        *myproc()->trapframe = *frame;
+        usertrap_handle(exception == 11, timer, exception == 1 || exception == 2, address);
+    }
+    if (timer) {
+        if (myproc())
+            yield();
+        return;
+    }
+    printk("LoongArch trap %lx pc %lx address %lx\n", status, frame->epc, address);
+    panic("LoongArch kernel trap");
 }

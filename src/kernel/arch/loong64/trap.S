@@ -1,91 +1,65 @@
-/*
- * LoongArch 64 exception handler entry.
- * Save all GPRs ($r1-$r31), load exception info from CSRs
- * (ESTAT, ERA, BADV), call trap_handler, restore, ertn.
- */
-    .section .text
-    .globl trap_entry
-    .extern trap_handler
-
-    .macro SAVE_REG reg, off
-    st.d   $\reg, $sp, \off
-    .endm
-
-    .macro RESTORE_REG reg, off
-    ld.d   $\reg, $sp, \off
-    .endm
-
+.section .text,"ax"
+.balign 4096
+.globl trap_entry
 trap_entry:
-    addi.d  $sp, $sp, -256
-    SAVE_REG 1, 0
-    SAVE_REG 2, 8
-    SAVE_REG 3, 16
-    SAVE_REG 4, 24
-    SAVE_REG 5, 32
-    SAVE_REG 6, 40
-    SAVE_REG 7, 48
-    SAVE_REG 8, 56
-    SAVE_REG 9, 64
-    SAVE_REG 10, 72
-    SAVE_REG 11, 80
-    SAVE_REG 12, 88
-    SAVE_REG 13, 96
-    SAVE_REG 14, 104
-    SAVE_REG 15, 112
-    SAVE_REG 16, 120
-    SAVE_REG 17, 128
-    SAVE_REG 18, 136
-    SAVE_REG 19, 144
-    SAVE_REG 20, 152
-    SAVE_REG 21, 160
-    SAVE_REG 22, 168
-    SAVE_REG 23, 176
-    SAVE_REG 24, 184
-    SAVE_REG 25, 192
-    SAVE_REG 26, 200
-    SAVE_REG 27, 208
-    SAVE_REG 28, 216
-    SAVE_REG 29, 224
-    SAVE_REG 30, 232
-    SAVE_REG 31, 240
+    csrwr $t0, 0x31
+    csrrd $t0, 0x1
+    andi $t0, $t0, 3
+    beqz $t0, kernel_entry
+    csrwr $sp, 0x30
+    addi.d $sp, $sp, -272
+    csrrd $t0, 0x30
+    b save_frame
+kernel_entry:
+    addi.d $sp, $sp, -272
+    addi.d $t0, $sp, 272
+save_frame:
+    st.d $t0, $sp, 24
+    csrrd $t0, 0x31
+.irp reg,0,1,2,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31
+    st.d $r\reg, $sp, (8*\reg)
+.endr
+    csrrd $t0, 0x6
+    st.d $t0, $sp, 256
+    csrrd $t0, 0x1
+    st.d $t0, $sp, 264
+    move $a0, $sp
+    bl trap_handler
+    move $a0, $sp
+    b restore_frame
 
-    csrrd   $a0, 0x5
-    csrrd   $a1, 0x6
-    csrrd   $a2, 0x7
+.globl loong_restore
+loong_restore:
+    csrwr $a1, 0x30
+restore_frame:
+    ld.d $t0, $a0, 256
+    csrwr $t0, 0x6
+    ld.d $t0, $a0, 264
+    csrwr $t0, 0x1
+.irp reg,1,2,3,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31
+    ld.d $r\reg, $a0, (8*\reg)
+.endr
+    ld.d $a0, $a0, 32
+    ertn
 
-    bl      trap_handler
-
-    RESTORE_REG 1, 0
-    RESTORE_REG 2, 8
-    RESTORE_REG 3, 16
-    RESTORE_REG 4, 24
-    RESTORE_REG 5, 32
-    RESTORE_REG 6, 40
-    RESTORE_REG 7, 48
-    RESTORE_REG 8, 56
-    RESTORE_REG 9, 64
-    RESTORE_REG 10, 72
-    RESTORE_REG 11, 80
-    RESTORE_REG 12, 88
-    RESTORE_REG 13, 96
-    RESTORE_REG 14, 104
-    RESTORE_REG 15, 112
-    RESTORE_REG 16, 120
-    RESTORE_REG 17, 128
-    RESTORE_REG 18, 136
-    RESTORE_REG 19, 144
-    RESTORE_REG 20, 152
-    RESTORE_REG 21, 160
-    RESTORE_REG 22, 168
-    RESTORE_REG 23, 176
-    RESTORE_REG 24, 184
-    RESTORE_REG 25, 192
-    RESTORE_REG 26, 200
-    RESTORE_REG 27, 208
-    RESTORE_REG 28, 216
-    RESTORE_REG 29, 224
-    RESTORE_REG 30, 232
-    RESTORE_REG 31, 240
-
-    addi.d  $sp, $sp, 256
+.balign 4096
+.globl loong_refill
+loong_refill:
+    csrwr $t0, 0x8b
+    csrrd $t0, 0x1b
+    lddir $t0, $t0, 2
+    bstrins.d $t0, $zero, 11, 0
+    beqz $t0, empty_pair
+    lddir $t0, $t0, 1
+    bstrins.d $t0, $zero, 11, 0
+    beqz $t0, empty_pair
+    ldpte $t0, 0
+    ldpte $t0, 1
+    b fill_pair
+empty_pair:
+    csrwr $zero, 0x8c
+    csrwr $zero, 0x8d
+fill_pair:
+    tlbfill
+    csrrd $t0, 0x8b
     ertn

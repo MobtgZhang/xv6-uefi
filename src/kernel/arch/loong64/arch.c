@@ -5,26 +5,16 @@
 #include "defs.h"
 #include "arch.h"
 
+#define ACPI_GED_SLEEP_CONTROL (*(volatile uint8 *)0x80000000100e001cUL)
+#define ACPI_GED_RESET (*(volatile uint8 *)0x80000000100e001eUL)
+#define ACPI_GED_RESET_VALUE 0x42
+#define ACPI_GED_SLEEP_S5 (5 << 2)
+#define ACPI_GED_SLEEP_ENABLE (1 << 5)
+
 void arch_init(void)
 {
     uart_init();
-    uart_puts("xv6-uefi-loong64: UART initialized\n");
-    console_puts("[OK] UART initialized\n");
-
-    extioi_init();
-    uart_puts("xv6-uefi-loong64: EXTIOI initialized\n");
-    console_puts("[OK] EXTIOI initialized\n");
-
     timer_init(100);
-    uart_puts("xv6-uefi-loong64: Timer initialized\n");
-    console_puts("[OK] Timer initialized (100 Hz)\n");
-
-    kbd_init();
-    uart_puts("xv6-uefi-loong64: Keyboard initialized\n");
-    console_puts("[OK] Keyboard initialized\n");
-
-    extern void trap_entry(void);
-    __builtin_loongarch_csrwr_d((uint64)trap_entry, LOONGARCH_CSR_EENTRY);
 }
 
 void arch_enable_irq(void)
@@ -48,7 +38,12 @@ void arch_halt(void)
 
 void arch_reboot(void)
 {
-    (void)0;
+    ACPI_GED_RESET = ACPI_GED_RESET_VALUE;
+}
+
+void arch_poweroff(void)
+{
+    ACPI_GED_SLEEP_CONTROL = ACPI_GED_SLEEP_S5 | ACPI_GED_SLEEP_ENABLE;
 }
 
 void arch_cpuinfo(void)

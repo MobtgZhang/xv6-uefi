@@ -5,23 +5,22 @@
 #include "defs.h"
 #include "arch.h"
 
-#define CPU_FREQ_MHZ 1000
-
-static volatile uint64 ticks_count = 0;
-
 void timer_init(uint32 freq)
 {
-    uint64 period = CPU_FREQ_MHZ * 1000000 / freq;
-    __builtin_loongarch_csrwr_d(period, 0x41);
-    __builtin_loongarch_csrwr_d(period, 0x42);
+    uint64 base, ratio;
+    asm volatile("cpucfg %0, %1" : "=r"(base) : "r"(4UL));
+    asm volatile("cpucfg %0, %1" : "=r"(ratio) : "r"(5UL));
+    uint64 scale = ratio >> 16;
+    if (!base || !scale)
+        panic("LoongArch timer frequency");
+    uint64 period = base * (ratio & 0xffff) / scale / freq;
+    __builtin_loongarch_csrwr_d(1, LOONGARCH_CSR_TICLR);
+    __builtin_loongarch_csrwr_d((period & ~3UL) | 3, LOONGARCH_CSR_TCFG);
 }
 
 void timer_tick(void)
 {
-    ticks_count++;
-}
-
-uint64 timer_ticks(void)
-{
-    return ticks_count;
+    __builtin_loongarch_csrwr_d(1, LOONGARCH_CSR_TICLR);
+    clock_tick();
+    uartintr();
 }
