@@ -3,6 +3,13 @@
 
 #include "types.h"
 
+static inline uint64 r_sp(void)
+{
+    uint64 stack;
+    asm volatile("mov %0, sp" : "=r"(stack));
+    return stack;
+}
+
 static inline void wfi(void) {
     asm volatile("wfi");
 }
@@ -59,5 +66,38 @@ static inline void mmio_write32(uint64 addr, uint32 val) {
 void    gic_init(void);
 void    gic_eoi(uint32 intid);
 uint32  gic_get_intid(void);
+
+
+#define USER_ELF_MACHINE 183
+
+static inline void intr_on(void) { arch_enable_irq(); }
+static inline void intr_off(void) { arch_disable_irq(); }
+static inline int intr_get(void)
+{
+    return (mrs_daif() & (1UL << 7)) == 0;
+}
+
+static inline uint64 r_tp(void) { return 0; }
+
+static inline void arch_sync_code(uint64 address, uint64 length)
+{
+    uint64 end = address + length;
+    for (uint64 line = address & ~63UL; line < end; line += 64)
+        asm volatile("dc cvau, %0" :: "r"(line) : "memory");
+    asm volatile("dsb ish" ::: "memory");
+    for (uint64 line = address & ~63UL; line < end; line += 64)
+        asm volatile("ic ivau, %0" :: "r"(line) : "memory");
+    asm volatile("dsb ish; isb" ::: "memory");
+}
+
+static inline void wait_for_interrupt(void)
+{
+    asm volatile("msr daifclr, #2; wfi; msr daifset, #2" ::: "memory");
+}
+
+static inline void io_fence(void)
+{
+    asm volatile("dmb sy" ::: "memory");
+}
 
 #endif

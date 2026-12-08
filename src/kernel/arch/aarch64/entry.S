@@ -1,27 +1,17 @@
-/*
- * Kernel entry point for aarch64 UEFI boot.
- * UEFI has already set up EL1 and basic MMU if needed.
- * AAPCS64: x0 = pointer to BootInfo (first argument).
- */
-    .section .text.entry, "ax"
-    .globl _start
-    .extern kmain
-
-_start:
-    /* Set up stack (stack grows down) */
-    adrp    x1, kernel_stack_top
-    add     x1, x1, :lo12:kernel_stack_top
-    mov     sp, x1
-
-    /* x0 already contains BootInfo pointer (AAPCS64) */
-    bl      kmain
-
-halt_loop:
-    wfi
-    b       halt_loop
-
-    .section .bss
-    .align  16
-kernel_stack_bottom:
-    .space  16384
-kernel_stack_top:
+.section .text.entry,"ax"
+.globl _entry
+_entry:
+    msr daifset, #15
+    msr spsel, #1
+    msr cpacr_el1, xzr
+    isb
+    adrp x9, boot_stack_top
+    add x9, x9, :lo12:boot_stack_top
+    mov sp, x9
+    bl kmain
+1:  wfi
+    b 1b
+.section .bss
+.balign 4096
+.space 16384
+boot_stack_top:

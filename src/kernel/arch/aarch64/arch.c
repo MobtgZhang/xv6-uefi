@@ -6,43 +6,19 @@
 #include "defs.h"
 #include "arch.h"
 
-extern void vectors(void);
-
-static void vectors_setup(void)
-{
-    /* TODO: Write VBAR_EL1 with vectors address.
-     * Requires proper alignment - vectors is in .align 11 section. */
-    uint64 vbar = (uint64)&vectors;
-    __asm__ volatile("msr vbar_el1, %0" : : "r"(vbar) : "memory");
-    __asm__ volatile("isb" ::: "memory");
-}
+#define PSCI_SYSTEM_OFF   0x84000008UL
+#define PSCI_SYSTEM_RESET 0x84000009UL
 
 void arch_init(void)
 {
     uart_init();
-    uart_puts("xv6-uefi-aarch64: UART initialized\n");
-    console_puts("[OK] UART initialized\n");
-
     gic_init();
-    uart_puts("xv6-uefi-aarch64: GIC initialized\n");
-    console_puts("[OK] GIC initialized\n");
-
     timer_init(100);
-    uart_puts("xv6-uefi-aarch64: Timer initialized\n");
-    console_puts("[OK] Timer initialized (100 Hz)\n");
-
-    kbd_init();
-    uart_puts("xv6-uefi-aarch64: Keyboard initialized\n");
-    console_puts("[OK] Keyboard initialized\n");
-
-    vectors_setup();
-    uart_puts("xv6-uefi-aarch64: Exception vectors installed\n");
-    console_puts("[OK] Exception vectors installed\n");
 }
 
 void arch_enable_irq(void)
 {
-    __asm__ volatile("msr daifclr, #0xf" ::: "memory");
+    __asm__ volatile("msr daifclr, #2" ::: "memory");
 }
 
 void arch_disable_irq(void)
@@ -55,10 +31,20 @@ void arch_halt(void)
     __asm__ volatile("wfi");
 }
 
+static void psci_system_call(uint64 function)
+{
+    register uint64 call asm("x0") = function;
+    asm volatile("hvc #0" : "+r"(call) :: "memory");
+}
+
 void arch_reboot(void)
 {
-    /* TODO: Implement proper reboot via PSCI or platform-specific method */
-    while (1) __asm__ volatile("wfi");
+    psci_system_call(PSCI_SYSTEM_RESET);
+}
+
+void arch_poweroff(void)
+{
+    psci_system_call(PSCI_SYSTEM_OFF);
 }
 
 void arch_cpuinfo(void)

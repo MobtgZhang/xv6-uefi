@@ -23,9 +23,11 @@
 
 void gic_init(void)
 {
-    /* TODO: Disable GICD, configure, enable */
     mmio_write32(GICD_BASE + GICD_CTLR, 0);
     mmio_write32(GICC_BASE + GICC_CTLR, 0);
+    uint32 banks = (mmio_read32(GICD_BASE + GICD_TYPER) & 31) + 1;
+    for (uint32 bank = 0; bank < banks; bank++)
+        mmio_write32(GICD_BASE + GICD_ICENABLER(bank), 0xffffffff);
 
     /* Set priority mask to allow all */
     mmio_write32(GICC_BASE + GICC_PMR, 0xFF);
@@ -42,7 +44,7 @@ void gic_eoi(uint32 intid)
 
 uint32 gic_get_intid(void)
 {
-    return mmio_read32(GICC_BASE + GICC_IAR) & 0x3FF;
+    return mmio_read32(GICC_BASE + GICC_IAR);
 }
 
 void irq_init(void)
@@ -66,5 +68,7 @@ void irq_unmask(uint8 irq)
 {
     uint32 n = irq / 32;
     uint32 bit = 1U << (irq % 32);
+    if (irq >= 32)
+        *(volatile uint8 *)((uint64)GICD_BASE + 0x800 + irq) = 1;
     mmio_write32(GICD_BASE + GICD_ISENABLER(n), bit);
 }

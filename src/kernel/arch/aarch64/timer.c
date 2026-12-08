@@ -6,7 +6,7 @@
 #include "defs.h"
 #include "arch.h"
 
-static volatile uint64 ticks_count = 0;
+static uint64 reload;
 
 /* Read CNTFRQ_EL0 - counter frequency in Hz */
 static uint32 read_cntfrq(void)
@@ -23,22 +23,18 @@ void timer_init(uint32 freq)
         cntfrq = 62500000; /* typical QEMU virt default */
 
     /* Timer reload = cntfrq / freq */
-    uint32 reload = cntfrq / freq;
+    reload = cntfrq / freq;
 
     /* Disable timer, set TVAL, enable */
     __asm__ volatile("msr cntv_ctl_el0, xzr");
     __asm__ volatile("msr cntv_tval_el0, %0" : : "r"((uint64)reload));
-    __asm__ volatile("mov x0, #1; msr cntv_ctl_el0, x0");
-
-    /* TODO: Route CNTV IRQ to GIC, enable interrupt */
+    __asm__ volatile("msr cntv_ctl_el0, %0" :: "r"(1UL) : "memory");
+    irq_unmask(27);
 }
 
 void timer_tick(void)
 {
-    ticks_count++;
-}
-
-uint64 timer_ticks(void)
-{
-    return ticks_count;
+    asm volatile("msr cntv_tval_el0, %0; isb" :: "r"(reload) : "memory");
+    clock_tick();
+    uartintr();
 }
