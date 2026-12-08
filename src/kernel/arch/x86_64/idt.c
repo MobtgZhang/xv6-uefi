@@ -22,7 +22,7 @@ struct idt_ptr {
 static struct idt_entry idt[IDT_ENTRIES];
 static struct idt_ptr idtp;
 
-extern void isr_stub_table(void);
+extern void isr64(void);
 extern uint64 isr_stub_addrs[];
 
 static void set_idt_entry(int n, uint64 handler, uint8 ist, uint8 type)
@@ -42,6 +42,7 @@ void idt_init(void)
 
     for (int i = 0; i < 48; i++)
         set_idt_entry(i, isr_stub_addrs[i], 0, 0x8E);
+    set_idt_entry(64, (uint64)isr64, 0, 0xee);
 
     idtp.limit = sizeof(idt) - 1;
     idtp.base  = (uint64)&idt;

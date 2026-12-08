@@ -3,6 +3,13 @@
 
 #include "types.h"
 
+static inline uint64 r_sp(void)
+{
+    uint64 stack;
+    asm volatile("mov %%rsp, %0" : "=r"(stack));
+    return stack;
+}
+
 static inline void outb(uint16 port, uint8 data) {
     asm volatile("outb %0, %1" : : "a"(data), "Nd"(port));
 }
@@ -109,5 +116,36 @@ void    pic_init(void);
 void    pic_eoi(uint8 irq);
 void    pic_mask(uint8 irq);
 void    pic_unmask(uint8 irq);
+
+
+#define USER_ELF_MACHINE 62
+
+static inline void intr_on(void) { arch_enable_irq(); }
+static inline void intr_off(void) { arch_disable_irq(); }
+static inline int intr_get(void)
+{
+    uint64 flags;
+    asm volatile("pushfq; popq %0" : "=r"(flags));
+    return (flags & (1UL << 9)) != 0;
+}
+
+static inline uint64 r_tp(void) { return 0; }
+
+static inline void arch_sync_code(uint64 address, uint64 length)
+{
+    (void)address;
+    (void)length;
+    asm volatile("" ::: "memory");
+}
+
+static inline void wait_for_interrupt(void)
+{
+    asm volatile("sti; hlt; cli" ::: "memory");
+}
+
+static inline void io_fence(void)
+{
+    asm volatile("mfence" ::: "memory");
+}
 
 #endif

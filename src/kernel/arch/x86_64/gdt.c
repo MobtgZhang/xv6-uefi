@@ -53,6 +53,11 @@ static struct {
 static struct gdt_ptr gdt_pointer;
 static struct tss tss;
 
+void x86_set_kernel_stack(uint64 stack)
+{
+    tss.rsp0 = stack;
+}
+
 static void set_gdt_entry(int idx, uint32 base, uint32 limit,
                           uint8 access, uint8 gran)
 {

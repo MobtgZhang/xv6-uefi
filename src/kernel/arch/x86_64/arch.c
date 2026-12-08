@@ -6,6 +6,12 @@
 #include "defs.h"
 #include "arch.h"
 
+#define PIIX4_PM_BASE_CONFIG 0x80000b40U
+#define PM1_CONTROL_OFFSET 4
+#define PM1_SLEEP_ENABLE (1 << 13)
+#define RESET_CONTROL_PORT 0xcf9
+#define RESET_SYSTEM 0x06
+
 void arch_init(void)
 {
     uart_init();
@@ -28,9 +34,6 @@ void arch_init(void)
     uart_puts("xv6-uefi-x86-64: Timer initialized\n");
     console_puts("[OK] Timer initialized (100 Hz)\n");
 
-    kbd_init();
-    uart_puts("xv6-uefi-x86-64: Keyboard initialized\n");
-    console_puts("[OK] Keyboard initialized\n");
 }
 
 void arch_enable_irq(void)
@@ -50,8 +53,14 @@ void arch_halt(void)
 
 void arch_reboot(void)
 {
-    lidt((void*)0);
-    asm volatile("int $0x03");
+    outb(RESET_CONTROL_PORT, RESET_SYSTEM);
+}
+
+void arch_poweroff(void)
+{
+    outl(0xcf8, PIIX4_PM_BASE_CONFIG);
+    uint16 pm_base = inl(0xcfc) & 0xffc0;
+    outw(pm_base + PM1_CONTROL_OFFSET, PM1_SLEEP_ENABLE);
 }
 
 void arch_cpuinfo(void)

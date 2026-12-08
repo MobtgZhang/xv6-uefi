@@ -71,6 +71,7 @@ ISR_NOERR 44
 ISR_NOERR 45
 ISR_NOERR 46
 ISR_NOERR 47
+ISR_NOERR 64
 
 isr_common:
     pushq %rax
@@ -89,13 +90,19 @@ isr_common:
     pushq %r14
     pushq %r15
 
-    movq 120(%rsp), %rdi
-    movq 128(%rsp), %rsi
-    movq 136(%rsp), %rdx
-
+    movq %rsp, %rdi
+    movq %rsp, %r12
+    andq $-16, %rsp
     cld
     call trap_handler
+    movq %r12, %rsp
+    jmp restore_frame
 
+    .globl x86_restore
+x86_restore:
+    movq %rdi, %rsp
+
+restore_frame:
     popq %r15
     popq %r14
     popq %r13

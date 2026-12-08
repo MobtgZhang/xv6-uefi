@@ -1,50 +1,59 @@
-#include "types.h"
 #include "defs.h"
-#include "arch.h"
+#include "spinlock.h"
+#include "proc.h"
 #include "traps.h"
 
-static const char *exception_names[] = {
-    "Division Error", "Debug", "NMI", "Breakpoint",
-    "Overflow", "Bound Range Exceeded", "Invalid Opcode",
-    "Device Not Available", "Double Fault", "Coprocessor Segment Overrun",
-    "Invalid TSS", "Segment Not Present", "Stack Fault",
-    "General Protection Fault", "Page Fault", "Reserved",
-    "x87 FPU Error", "Alignment Check", "Machine Check",
-    "SIMD Floating-Point"
-};
+void x86_set_kernel_stack(uint64);
+void x86_restore(struct trapframe *) __attribute__((noreturn));
 
-void trap_handler(uint64 trapno, uint64 errcode, uint64 rip)
+_Static_assert(sizeof(struct trapframe) == 176, "x86 interrupt frame size");
+
+void trapinit(void)
 {
-    if (trapno >= IRQ_OFFSET && trapno < IRQ_OFFSET + 16) {
-        uint8 irq = trapno - IRQ_OFFSET;
+    initlock(&tickslock, "time");
+}
 
-        switch (irq) {
-        case IRQ_TIMER:
-            timer_tick();
-            break;
-        case IRQ_KBD:
-            kbd_intr();
-            break;
-        default:
-            break;
-        }
+void trapinithart(void)
+{
+}
 
-        pic_eoi(irq);
+void arch_user_return(void)
+{
+    intr_off();
+    struct proc *process = myproc();
+    struct trapframe *frame = process->trapframe;
+    frame->cs = 0x1b;
+    frame->ss = 0x23;
+    frame->flags = (frame->flags & 0x8d5) | 0x202;
+    x86_set_kernel_stack(process->kstack + PGSIZE);
+    arch_switch_vm(process->pagetable);
+    x86_restore(frame);
+}
+
+void trap_handler(struct trapframe *frame)
+{
+    int user = (frame->cs & 3) == 3;
+    int timer = frame->vector == IRQ_OFFSET + IRQ_TIMER;
+    uint64 address = rcr2();
+    if (user)
+        arch_switch_vm(0);
+
+    if (timer) {
+        pic_eoi(IRQ_TIMER);
+        clock_tick();
+        uartintr();
+    }
+    if (user) {
+        *myproc()->trapframe = *frame;
+        usertrap_handle(frame->vector == T_SYSCALL, timer,
+                        frame->vector == T_PGFLT && !(frame->error & 17), address);
+    }
+    if (timer) {
+        if (myproc())
+            yield();
         return;
     }
-
-    if (trapno < 20) {
-        console_printf("\n!!! EXCEPTION: %s (#%d)\n", exception_names[trapno], (int)trapno);
-        console_printf("    Error code: 0x%lx\n", errcode);
-        console_printf("    RIP: 0x%lx\n", rip);
-        if (trapno == T_PGFLT)
-            console_printf("    CR2: 0x%lx\n", rcr2());
-        console_puts("    System halted.\n");
-        cli();
-        while (1) hlt();
-    }
-
-    if (trapno < 32) {
-        return;
-    }
+    printk("x86 trap %lu error %lx pc %lx address %lx\n",
+           frame->vector, frame->error, frame->epc, address);
+    panic("x86 kernel trap");
 }
