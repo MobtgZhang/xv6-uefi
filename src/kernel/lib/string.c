@@ -139,10 +139,10 @@ void itoa(int64 num, char *buf, int base)
 
     if (base == 10 && num < 0) {
         neg = 1;
-        num = -num;
+
     }
 
-    uint64 unum = (uint64)num;
+    uint64 unum = neg ? 0 - (uint64)num : (uint64)num;
     while (unum != 0) {
         uint64 rem = unum % base;
         buf[i++] = (rem > 9) ? (rem - 10) + 'a' : rem + '0';
@@ -174,4 +174,17 @@ void utoa(uint64 num, char *buf, int base)
 
     buf[i] = 0;
     reverse(buf, i);
+}
+
+char *safestrcpy(char *dst, const char *src, int len)
+{
+    if (len > 0) {
+        size_t count = 0;
+        while (count + 1 < (size_t)len && src[count]) {
+            dst[count] = src[count];
+            count++;
+        }
+        dst[count] = 0;
+    }
+    return dst;
 }

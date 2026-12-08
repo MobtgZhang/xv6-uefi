@@ -15,6 +15,7 @@ void arch_enable_irq(void);
 void arch_disable_irq(void);
 void arch_halt(void);
 void arch_reboot(void);
+void arch_poweroff(void);
 void arch_cpuinfo(void);
 
 #if defined(ARCH_X86_64)
@@ -27,8 +28,10 @@ void arch_cpuinfo(void);
 #include "arch/loong64.h"
 #elif defined(ARCH_MIPS64EL)
 #include "arch/mips64el.h"
+#elif defined(ARCH_SW64)
+#include "arch/sw64.h"
 #else
-#error "Unsupported architecture. Define one of: ARCH_X86_64, ARCH_AARCH64, ARCH_RISCV64, ARCH_LOONG64, ARCH_MIPS64EL"
+#error "Unsupported architecture"
 #endif
 
 #endif

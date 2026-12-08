@@ -8,6 +8,9 @@
 #include "spinlock.h"
 #include "bootinfo.h"
 
+uint64 arena_start;
+uint64 arena_end;
+
 struct run {
     struct run *next;
 };
@@ -33,40 +36,21 @@ void kalloc_init(BootInfo *info)
     kmem.free_count = 0;
     kmem.total_count = 0;
 
-    for (uint32 i = 0; i < info->memory_map_count; i++) {
-        MemoryMapEntry *e = &info->memory_map[i];
-
-        int usable = (e->type == EFI_CONVENTIONAL_MEMORY) ||
-                     (e->type == EFI_BOOT_SERVICES_CODE) ||
-                     (e->type == EFI_BOOT_SERVICES_DATA);
-
-        if (!usable)
-            continue;
-
-        uint64 start = e->phys_start;
-        uint64 end   = e->phys_start + e->num_pages * PGSIZE;
-
-        if (start < 0x200000)
-            start = 0x200000;
-        if (end <= start)
-            continue;
-
-        if (end > 0x4000000)
-            end = 0x4000000;
-        if (end <= start)
-            continue;
-
-        kfree_range((void*)start, (void*)end);
-    }
-
+    uint64 start = info->page_arena_base;
+    uint64 size = info->page_arena_size;
+    if (size == 0 || ((start | size) & PGMASK) || start + size < start)
+        panic("invalid UEFI page arena");
+    arena_start = start;
+    arena_end = start + size;
+    kfree_range((void *)arena_start, (void *)arena_end);
     kmem.total_count = kmem.free_count;
 }
 
 void kfree(void *pa)
 {
     uint64 addr = (uint64)pa;
-    if (addr % PGSIZE || addr < 0x200000)
-        return;
+    if ((addr & PGMASK) || addr < arena_start || addr >= arena_end)
+        panic("kfree");
 
     acquire(&kmem.lock);
     struct run *r = (struct run*)pa;

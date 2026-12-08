@@ -1,16 +1,15 @@
 #ifndef _MEMLAYOUT_H_
 #define _MEMLAYOUT_H_
 
-#define KERNEL_BASE     0x100000
-#define KERNEL_STACK_SZ 0x4000
+#include "platform.h"
 
-#define PGSIZE          4096
+#ifndef PGSHIFT
 #define PGSHIFT         12
+#endif
+#define PGSIZE          (1 << PGSHIFT)
 #define PGMASK          (PGSIZE - 1)
 #define PGROUNDUP(a)    (((a) + PGSIZE - 1) & ~PGMASK)
 #define PGROUNDDOWN(a)  ((a) & ~PGMASK)
-
-#define V2P(a)          ((uint64)(a))
-#define P2V(a)          ((void*)(a))
+#define USER_TOP        (MAXVA - 2 * PGSIZE)
 
 #endif
