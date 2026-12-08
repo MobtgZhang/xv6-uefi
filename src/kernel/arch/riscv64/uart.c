@@ -21,28 +21,37 @@
 #define LSR_THRE    0x20
 #define LSR_DR      0x01
 
+static uint8 uart_read(uint64 addr)
+{
+    return *(volatile uint8 *)(addr);
+}
+
+static void uart_write(uint64 addr, uint8 value)
+{
+    *(volatile uint8 *)(addr) = value;
+}
+
 void uart_init(void)
 {
-    mmio_write32(UART_IER, 0);
-    mmio_write32(UART_LCR, LCR_DLAB);
-    mmio_write32(UART_RBR, 0x01);
-    mmio_write32(UART_IER, 0);
-    mmio_write32(UART_LCR, LCR_8N1);
-    mmio_write32(UART_FCR, 0x07);
-    mmio_write32(UART_IER, 0x01);
+    uart_write(UART_IER, 0);
+    uart_write(UART_LCR, LCR_DLAB);
+    uart_write(UART_RBR, 0x01);
+    uart_write(UART_IER, 0);
+    uart_write(UART_LCR, LCR_8N1);
+    uart_write(UART_FCR, 0x07);
+    uart_write(UART_IER, 0x01);
 }
 
 static int uart_tx_ready(void)
 {
-    return (mmio_read32(UART_LSR) & LSR_THRE) != 0;
+    return (uart_read(UART_LSR) & LSR_THRE) != 0;
 }
 
 void uart_putc(char c)
 {
-    int i;
-    for (i = 0; i < 128 && !uart_tx_ready(); i++)
+    while (!uart_tx_ready())
         ;
-    mmio_write32(UART_THR, (uint32)c);
+    uart_write(UART_THR, (uint32)c);
 }
 
 void uart_puts(const char *s)
@@ -56,7 +65,7 @@ void uart_puts(const char *s)
 
 int uart_getc(void)
 {
-    if (!(mmio_read32(UART_LSR) & LSR_DR))
+    if (!(uart_read(UART_LSR) & LSR_DR))
         return -1;
-    return (int)(mmio_read32(UART_RBR) & 0xFF);
+    return (int)(uart_read(UART_RBR) & 0xFF);
 }

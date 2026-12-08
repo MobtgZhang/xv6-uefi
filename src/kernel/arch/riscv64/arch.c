@@ -5,30 +5,13 @@
 #include "defs.h"
 #include "arch.h"
 
-extern void trap_vector(void);
+#define SBI_EXT_SRST 0x53525354UL
+#define SBI_SHUTDOWN 0
+#define SBI_COLD_REBOOT 1
 
 void arch_init(void)
 {
-    uart_init();
-    uart_puts("xv6-uefi-riscv64: UART initialized\n");
-    console_puts("[OK] UART initialized\n");
-
     irq_init();
-    CSR_SET(sie, SIE_SEIE);
-    uart_puts("xv6-uefi-riscv64: PLIC initialized\n");
-    console_puts("[OK] PLIC initialized\n");
-
-    timer_init(100);
-    uart_puts("xv6-uefi-riscv64: Timer initialized\n");
-    console_puts("[OK] Timer initialized (100 Hz)\n");
-
-    kbd_init();
-    uart_puts("xv6-uefi-riscv64: Keyboard initialized\n");
-    console_puts("[OK] Keyboard initialized\n");
-
-    CSR_WRITE(stvec, (uint64)trap_vector);
-    uart_puts("xv6-uefi-riscv64: Trap vector set\n");
-    console_puts("[OK] Trap vector set\n");
 }
 
 void arch_enable_irq(void)
@@ -46,15 +29,27 @@ void arch_halt(void)
     wfi();
 }
 
+static void sbi_system_reset(uint64 type)
+{
+    register uint64 reset_type asm("a0") = type;
+    register uint64 reason asm("a1") = 0;
+    register uint64 function asm("a6") = 0;
+    register uint64 extension asm("a7") = SBI_EXT_SRST;
+    asm volatile("ecall" : "+r"(reset_type), "+r"(reason)
+                 : "r"(function), "r"(extension) : "memory");
+}
+
 void arch_reboot(void)
 {
-    for (;;)
-        wfi();
+    sbi_system_reset(SBI_COLD_REBOOT);
+}
+
+void arch_poweroff(void)
+{
+    sbi_system_reset(SBI_SHUTDOWN);
 }
 
 void arch_cpuinfo(void)
 {
-    uint64 hartid;
-    asm volatile("csrr %0, mhartid" : "=r"(hartid));
-    console_printf("RISC-V 64-bit, Hart ID: %lu\n", (unsigned long)hartid);
+    console_printf("RISC-V 64-bit, Hart ID: %d\n", cpuid());
 }

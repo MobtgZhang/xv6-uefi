@@ -1,37 +1,26 @@
-OUTPUT_FORMAT("elf64-littleriscv")
-OUTPUT_ARCH(riscv)
-ENTRY(_start)
-
+ENTRY(_entry)
+PHDRS {
+    text PT_LOAD FLAGS(5);
+    data PT_LOAD FLAGS(6);
+}
 SECTIONS {
-    . = 0x80200000;
-
-    .text : ALIGN(4096) {
-        *(.text.entry)
+    . = 0x84000000;
+    PROVIDE(kernel_base = .);
+    .text : {
+        KEEP(*(.text.entry))
         *(.text .text.*)
-    }
-
-    .rodata : ALIGN(4096) {
-        *(.rodata .rodata.*)
-    }
-
-    .data : ALIGN(4096) {
-        *(.data .data.*)
-        *(.sdata .sdata.*)
-    }
-
-    .bss : ALIGN(4096) {
-        __bss_start = .;
-        *(.bss .bss.*)
-        *(.sbss .sbss.*)
-        *(COMMON)
-        __bss_end = .;
-    }
-
-    _end = .;
-
-    /DISCARD/ : {
-        *(.comment)
-        *(.note*)
-        *(.eh_frame*)
-    }
+        . = ALIGN(4096);
+        _trampoline = .;
+        *(trampsec)
+        . = ALIGN(4096);
+        PROVIDE(etext = .);
+    } :text
+    ASSERT(etext - _trampoline == 4096, "trampoline must fit in one page")
+    .rodata : { *(.srodata .srodata.* .rodata .rodata.*) } :text
+    . = ALIGN(4096);
+    .data : { *(.sdata .sdata.* .data .data.* .got .got.plt) } :data
+    .bss : { *(.sbss .sbss.* .bss .bss.* COMMON) } :data
+    . = ALIGN(4096);
+    PROVIDE(end = .);
+    /DISCARD/ : { *(.note*) *(.eh_frame*) *(.MIPS.abiflags) *(.MIPS.options) }
 }
