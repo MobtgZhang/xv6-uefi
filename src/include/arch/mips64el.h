@@ -1,58 +1,86 @@
-#ifndef _ARCH_MIPS64EL_H_
-#define _ARCH_MIPS64EL_H_
+#ifndef XV6_MIPS64EL_H
+#define XV6_MIPS64EL_H
 
-#include "types.h"
+#define USER_ELF_MACHINE 8
+#define MIPS_IE 0x0001
+#define MIPS_EXL 0x0002
+#define MIPS_KSU 0x0018
+#define MIPS_USER 0x0010
+#define MIPS_UX 0x0020
+#define MIPS_IP7 0x8000
+#define MIPS_STATUS_KERNEL 0x80e0
+#define MIPS_STATUS_USER (MIPS_STATUS_KERNEL | MIPS_IE | MIPS_EXL | MIPS_USER)
+#define MIPS_DIRECT_BASE 0xffffffff80000000UL
 
-static inline void wait_insn(void) {
-    asm volatile("wait");
-}
-
-static inline void sync_insn(void) {
-    asm volatile("sync" ::: "memory");
-}
-
-static inline void ehb(void) {
-    asm volatile("ehb");
-}
-
-/* CP0 register access macros */
-#define MFC0(rd, sel) ({                            \
-    uint64 __val;                                   \
-    asm volatile("dmfc0 %0, $" #rd ", " #sel        \
-        : "=r"(__val));                             \
-    __val;                                          \
+#ifndef __ASSEMBLER__
+#define MIPS_READ(cp, sel) ({                                              \
+  uint64 value;                                                           \
+  asm volatile("dmfc0 %0,$" #cp "," #sel : "=r"(value));                   \
+  value;                                                                  \
 })
+#define MIPS_WRITE(cp, sel, value)                                         \
+  asm volatile("dmtc0 %0,$" #cp "," #sel "\n\tehb"                         \
+               :: "r"((uint64)(value)) : "memory")
 
-#define MTC0(rd, sel, val)                          \
-    asm volatile("dmtc0 %0, $" #rd ", " #sel        \
-        : : "r"((uint64)(val)))
-
-/* CP0 register numbers */
-#define CP0_STATUS      12
-#define CP0_CAUSE       13
-#define CP0_EPC         14
-#define CP0_PRID        15
-#define CP0_COUNT       9
-#define CP0_COMPARE     11
-#define CP0_EBASE       15
-
-/* Status register bits */
-#define ST_IE           (1U << 0)
-#define ST_EXL          (1U << 1)
-#define ST_ERL          (1U << 2)
-#define ST_IM_SHIFT     8
-#define ST_IM_MASK      (0xFF << ST_IM_SHIFT)
-
-static inline uint32 mmio_read32(uint64 addr) {
-    return *(volatile uint32 *)addr;
+static inline void intr_on(void)
+{
+  MIPS_WRITE(12, 0, MIPS_READ(12, 0) | MIPS_IE);
 }
 
-static inline void mmio_write32(uint64 addr, uint32 val) {
-    *(volatile uint32 *)addr = val;
+static inline void intr_off(void)
+{
+  MIPS_WRITE(12, 0, MIPS_READ(12, 0) & ~MIPS_IE);
 }
 
-/* mips64el-specific function declarations */
-void    intc_init(void);
-void    intc_complete(uint32 irq);
+static inline int intr_get(void)
+{
+  return (MIPS_READ(12, 0) & MIPS_IE) != 0;
+}
 
+static inline uint64 r_tp(void)
+{
+  return 0;
+}
+
+static inline uint64 r_sp(void)
+{
+  uint64 stack;
+  asm volatile("move %0,$sp" : "=r"(stack));
+  return stack;
+}
+
+static inline void io_fence(void)
+{
+  asm volatile("sync" ::: "memory");
+}
+
+static inline void arch_sync_code(uint64 address, uint64 length)
+{
+  uint64 step;
+  asm volatile("rdhwr %0,$1" : "=r"(step));
+  if (step != 0) {
+    uint64 end = address + length;
+    for (address &= ~(step - 1); address < end; address += step)
+      asm volatile("synci 0(%0)" :: "r"(address) : "memory");
+  }
+  io_fence();
+}
+
+static inline void wait_for_interrupt(void)
+{
+  intr_on();
+  asm volatile("wait" ::: "memory");
+  intr_off();
+}
+
+static inline uint64 mips_phys(const void *address)
+{
+  return (uint64)address - MIPS_DIRECT_BASE;
+}
+
+struct proc;
+void mips_tlb_flush(void);
+int mips_tlb_refill(struct proc *process, uint64 address, int store);
+
+#endif
 #endif

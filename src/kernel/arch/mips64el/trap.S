@@ -1,91 +1,69 @@
-/*
- * MIPS64 exception handler entry.
- * Save registers, read Cause/EPC/BadVAddr from CP0,
- * call trap_handler, restore, eret.
- */
-    .section .text
-    .globl trap_entry
-    .extern trap_handler
+#include "arch/mips64el.h"
+.set noreorder
+.set noat
+.section .text.mips_vectors, "ax"
+.balign 4096
+.globl mips_vectors
+mips_vectors:
+    b mips_vector
+    nop
+    .org 0x80
+    b mips_vector
+    nop
+    .org 0x180
+    b mips_vector
+    nop
+    .org 0x200
+    b mips_vector
+    nop
 
-    .macro SAVE_REG reg, off
-    sd      $\reg, \off($sp)
-    .endm
+.text
+mips_vector:
+    move $k1, $sp
+    mfc0 $k0, $12
+    andi $k0, $k0, MIPS_KSU
+    beqz $k0, 1f
+    nop
+    dla $k0, mips_trap_stack
+    ld $sp, 0($k0)
+1:
+    daddiu $sp, $sp, -288
+    sd $zero, 0($sp)
+    .irp reg,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,28,30,31
+    sd $\reg, (8*\reg)($sp)
+    .endr
+    sd $k1, 232($sp)
+    mfhi $k0
+    sd $k0, 256($sp)
+    mflo $k0
+    sd $k0, 264($sp)
+    dmfc0 $k0, $14
+    sd $k0, 272($sp)
+    mfc0 $k0, $12
+    sd $k0, 280($sp)
+    mfc0 $a1, $13
+    dmfc0 $a2, $8
+    li $k0, MIPS_STATUS_KERNEL
+    mtc0 $k0, $12
+    ehb
+    jal mips_trap
+    move $a0, $sp
+    move $a0, $sp
 
-    .macro RESTORE_REG reg, off
-    ld      $\reg, \off($sp)
-    .endm
-
-trap_entry:
-    daddiu  $sp, $sp, -256
-    SAVE_REG 1, 0
-    SAVE_REG 2, 8
-    SAVE_REG 3, 16
-    SAVE_REG 4, 24
-    SAVE_REG 5, 32
-    SAVE_REG 6, 40
-    SAVE_REG 7, 48
-    SAVE_REG 8, 56
-    SAVE_REG 9, 64
-    SAVE_REG 10, 72
-    SAVE_REG 11, 80
-    SAVE_REG 12, 88
-    SAVE_REG 13, 96
-    SAVE_REG 14, 104
-    SAVE_REG 15, 112
-    SAVE_REG 16, 120
-    SAVE_REG 17, 128
-    SAVE_REG 18, 136
-    SAVE_REG 19, 144
-    SAVE_REG 20, 152
-    SAVE_REG 21, 160
-    SAVE_REG 22, 168
-    SAVE_REG 23, 176
-    SAVE_REG 24, 184
-    SAVE_REG 25, 192
-    SAVE_REG 26, 200
-    SAVE_REG 27, 208
-    SAVE_REG 28, 216
-    SAVE_REG 29, 224
-    SAVE_REG 30, 232
-    SAVE_REG 31, 240
-
-    dmfc0   $a0, $13, 0
-    dmfc0   $a1, $14, 0
-    dmfc0   $a2, $8, 0
-
-    jal     trap_handler
-
-    RESTORE_REG 1, 0
-    RESTORE_REG 2, 8
-    RESTORE_REG 3, 16
-    RESTORE_REG 4, 24
-    RESTORE_REG 5, 32
-    RESTORE_REG 6, 40
-    RESTORE_REG 7, 48
-    RESTORE_REG 8, 56
-    RESTORE_REG 9, 64
-    RESTORE_REG 10, 72
-    RESTORE_REG 11, 80
-    RESTORE_REG 12, 88
-    RESTORE_REG 13, 96
-    RESTORE_REG 14, 104
-    RESTORE_REG 15, 112
-    RESTORE_REG 16, 120
-    RESTORE_REG 17, 128
-    RESTORE_REG 18, 136
-    RESTORE_REG 19, 144
-    RESTORE_REG 20, 152
-    RESTORE_REG 21, 160
-    RESTORE_REG 22, 168
-    RESTORE_REG 23, 176
-    RESTORE_REG 24, 184
-    RESTORE_REG 25, 192
-    RESTORE_REG 26, 200
-    RESTORE_REG 27, 208
-    RESTORE_REG 28, 216
-    RESTORE_REG 29, 224
-    RESTORE_REG 30, 232
-    RESTORE_REG 31, 240
-
-    daddiu  $sp, $sp, 256
+.globl mips_restore
+mips_restore:
+    move $k1, $a0
+    ld $k0, 256($k1)
+    mthi $k0
+    ld $k0, 264($k1)
+    mtlo $k0
+    ld $k0, 272($k1)
+    dmtc0 $k0, $14
+    ld $k0, 280($k1)
+    mtc0 $k0, $12
+    ehb
+    .irp reg,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,28,29,30,31
+    ld $\reg, (8*\reg)($k1)
+    .endr
     eret
+    nop

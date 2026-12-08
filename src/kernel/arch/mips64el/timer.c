@@ -1,27 +1,16 @@
-/*
- * MIPS64 timer using CP0 Count/Compare.
- */
-#include "types.h"
 #include "defs.h"
-#include "arch.h"
-#include "traps.h"
+#include "spinlock.h"
 
-static volatile uint64 ticks_count = 0;
+enum { COUNT_INTERVAL = 4000000 };
 
-void timer_init(uint32 freq)
+void timer_start(void)
 {
-    MTC0(9, 0, 0);
-    MTC0(11, 0, 50000000 / freq);
+    MIPS_WRITE(11, 0, (uint32)MIPS_READ(9, 0) + (uint32)COUNT_INTERVAL);
 }
 
 void timer_tick(void)
 {
-    ticks_count++;
-    uint64 cmp = MFC0(11, 0) + (50000000 / 100);
-    MTC0(11, 0, cmp);
-}
-
-uint64 timer_ticks(void)
-{
-    return ticks_count;
+  timer_start();
+  clock_tick();
+  uartintr();
 }

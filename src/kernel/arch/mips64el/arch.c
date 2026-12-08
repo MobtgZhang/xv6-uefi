@@ -5,54 +5,45 @@
 #include "defs.h"
 #include "arch.h"
 
+#define LOONGSON3_PM_CONTROL (*(volatile uint8 *)0xffffffffb0080010UL)
+#define LOONGSON3_PM_RESET 0x00
+#define LOONGSON3_PM_POWEROFF 0xff
+
 void arch_init(void)
 {
-    uart_init();
-    uart_puts("xv6-uefi-mips64el: UART initialized\n");
-    console_puts("[OK] UART initialized\n");
-
-    intc_init();
-    uart_puts("xv6-uefi-mips64el: INTC initialized\n");
-    console_puts("[OK] INTC initialized\n");
-
-    timer_init(100);
-    uart_puts("xv6-uefi-mips64el: Timer initialized\n");
-    console_puts("[OK] Timer initialized (100 Hz)\n");
-
-    kbd_init();
-    uart_puts("xv6-uefi-mips64el: Keyboard initialized\n");
-    console_puts("[OK] Keyboard initialized\n");
-
-    extern void trap_entry(void);
-    MTC0(15, 1, (uint64)trap_entry);
 }
 
 void arch_enable_irq(void)
 {
-    uint64 status = MFC0(12, 0);
-    status |= ST_IE;
-    MTC0(12, 0, status);
+    uint64 status = MIPS_READ(12, 0);
+    status |= MIPS_IE;
+    MIPS_WRITE(12, 0, status);
 }
 
 void arch_disable_irq(void)
 {
-    uint64 status = MFC0(12, 0);
-    status &= ~ST_IE;
-    MTC0(12, 0, status);
+    uint64 status = MIPS_READ(12, 0);
+    status &= ~MIPS_IE;
+    MIPS_WRITE(12, 0, status);
 }
 
 void arch_halt(void)
 {
-    wait_insn();
+    asm volatile("wait");
 }
 
 void arch_reboot(void)
 {
-    (void)0;
+    LOONGSON3_PM_CONTROL = LOONGSON3_PM_RESET;
+}
+
+void arch_poweroff(void)
+{
+    LOONGSON3_PM_CONTROL = LOONGSON3_PM_POWEROFF;
 }
 
 void arch_cpuinfo(void)
 {
-    uint64 prid = MFC0(15, 0);
+    uint64 prid = MIPS_READ(15, 0);
     console_printf("CPU PRId: 0x%lx\n", prid);
 }

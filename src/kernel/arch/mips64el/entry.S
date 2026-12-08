@@ -1,22 +1,19 @@
-/*
- * MIPS64EL kernel entry point.
- * a0 ($4) = BootInfo* (first argument per MIPS O32/N64 ABI).
- * Set up stack and call kmain.
- */
-    .section .text.entry, "ax"
-    .globl _start
-    .extern kmain
+#include "arch/mips64el.h"
+.set noreorder
+.section .text.entry, "ax"
+.globl _entry
+_entry:
+    li $t0, 0x004000e0
+    mtc0 $t0, $12
+    ehb
+    dla $sp, boot_stack_top
+    jal kmain
+    nop
+1:
+    b 1b
+    nop
 
-_start:
-    dla      $sp, kernel_stack_top
-    jal      kmain
-
-halt_loop:
-    wait
-    b        halt_loop
-
-    .section .bss
-    .align 16
-kernel_stack_bottom:
-    .space  16384
-kernel_stack_top:
+.section .bss
+.balign 16
+    .space 16384
+boot_stack_top:

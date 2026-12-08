@@ -1,37 +1,23 @@
-OUTPUT_FORMAT("elf64-tradlittlemips")
-OUTPUT_ARCH(mips)
-ENTRY(_start)
-
+ENTRY(_entry)
+PHDRS {
+    text PT_LOAD FLAGS(5);
+    data PT_LOAD FLAGS(6);
+}
 SECTIONS {
-    . = 0xFFFFFFFF80200000;
-
-    .text : ALIGN(4096) {
-        *(.text.entry)
+    . = 0xffffffff80400000;
+    PROVIDE(kernel_base = .);
+    .text : {
+        KEEP(*(.text.entry))
+        KEEP(*(.text.mips_vectors))
         *(.text .text.*)
-    }
-
-    .rodata : ALIGN(4096) {
-        *(.rodata .rodata.*)
-    }
-
-    .data : ALIGN(4096) {
-        *(.data .data.*)
-    }
-
-    .bss : ALIGN(4096) {
-        __bss_start = .;
-        *(.bss .bss.*)
-        *(COMMON)
-        __bss_end = .;
-    }
-
-    _end = .;
-
-    /DISCARD/ : {
-        *(.comment)
-        *(.note*)
-        *(.eh_frame*)
-        *(.MIPS.abiflags)
-        *(.reginfo)
-    }
+        . = ALIGN(4096);
+        PROVIDE(etext = .);
+    } :text
+    .rodata : { *(.srodata .srodata.* .rodata .rodata.*) } :text
+    . = ALIGN(4096);
+    .data : { *(.sdata .sdata.* .data .data.* .got .got.plt) } :data
+    .bss : { *(.sbss .sbss.* .bss .bss.* COMMON) } :data
+    . = ALIGN(4096);
+    PROVIDE(end = .);
+    /DISCARD/ : { *(.note*) *(.eh_frame*) *(.MIPS.abiflags) *(.MIPS.options) }
 }
